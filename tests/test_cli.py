@@ -1,3 +1,4 @@
+"""Verifies application behavior"""
 import subprocess
 from importlib.metadata import version
 
