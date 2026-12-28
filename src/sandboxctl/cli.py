@@ -1,4 +1,5 @@
 """Command-line entry point for the local sandbox lab."""
+"""receives commands from users"""
 
 import argparse
 from importlib.metadata import version
