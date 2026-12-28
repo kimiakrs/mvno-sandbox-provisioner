@@ -1,6 +1,7 @@
 """Command-line entry point for the local sandbox lab."""
 """receives commands from users"""
 
+#we use argparse for processing our command-line arguments, it helps python to understand what the user has entered.
 import argparse
 from importlib.metadata import version
 
