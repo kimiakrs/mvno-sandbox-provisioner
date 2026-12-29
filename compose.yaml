@@ -1,0 +1,111 @@
+services:
+
+  postgres:
+
+    image: postgres:16
+
+    restart: "no"
+
+    environment:
+      POSTGRES_USER: ${ENVIRONMENT:?Set ENVIRONMENT}_admin
+      POSTGRES_DB: mvno_db
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+
+    secrets:
+      - postgres_password
+
+    networks:
+      - sandbox_network
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    labels:
+      project: mvno-sandbox
+      environment: ${ENVIRONMENT:?Set ENVIRONMENT}
+      service: postgres
+
+    mem_limit: 256m
+    cpus: 0.5
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  redis:
+
+    image: redis:7-alpine
+
+    restart: "no"
+
+    networks:
+      - sandbox_network
+
+    volumes:
+      - redis_data:/data
+
+    secrets:
+      - redis_password
+
+    labels:
+      project: mvno-sandbox
+      environment: ${ENVIRONMENT:?SET ENVIRONMENT}
+      service: redis
+
+    mem_limit: 128m
+    cpus: 0.25
+
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        password="$$(cat /run/secrets/redis_password)"
+        test -n "$$password"
+        exec docker-entrypoint.sh redis-server - <<EOF
+        requirepass $$password
+        appendonly yes
+        appendfsync everysec
+        #resource management threshold
+        maxmemory 64mb
+        maxmemory-policy noeviction
+        dir /data
+        EOF
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'REDISCLI_AUTH="$$(cat /run/secrets/redis_password)" redis-cli ping | grep -qx PONG'
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+
+networks:
+
+  sandbox_network:
+    external: true
+    name: mvno-${ENVIRONMENT:?Set ENVIRONMENT}-net
+
+
+volumes:
+
+  postgres_data:
+    external: true
+    name: mvno-${ENVIRONMENT:?SET ENVIRONMENT}-postgres-data
+
+  redis_data:
+    external: true
+    name: mvno-${ENVIRONMENT:?SET ENVIRONMENT}-redis-data
+
+
+secrets:
+
+  postgres_password:
+    file: ./secrets/${ENVIRONMENT:?SET ENVIRONMENT}/postgres_password
+
+  redis_password:
+    file: ./secrets/${ENVIRONMENT:?SET ENVIRONMENT}/redis_password
